@@ -1,8 +1,7 @@
 import React from 'react'
 import { Button } from './ui/button'
 import { useEffect, useState, useMemo } from 'react';
-import { getNodes } from '../services/drupalAPI';
-import { normalizeDrupalUrl } from '../services/drupalAPI';
+import { getNodes ,normalizeDrupalUrl } from '../services/api/drupalAPI';
 import { Star,Clock,Phone,MapPin } from "lucide-react";
 
 

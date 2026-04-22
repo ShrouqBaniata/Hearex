@@ -1,8 +1,7 @@
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { useEffect, useState } from 'react';
-import { getNodes } from '../services/drupalAPI';
-import { normalizeDrupalUrl } from '../services/drupalAPI';
+import { getNodes ,normalizeDrupalUrl } from '../services/api/drupalAPI';
 import { getIcon } from '../utils/lucideIcon';
 import { ArrowRight, Stethoscope, Activity, Headphones, Brain, Ear, Settings, Zap, Target } from 'lucide-react';
 

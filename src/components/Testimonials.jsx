@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Quote, ChevronLeft, ChevronRight } from 'lucide-react';
-import { getNodes, normalizeDrupalUrl } from '../services/drupalAPI';
+import { getNodes, normalizeDrupalUrl } from '../services/api/drupalAPI';
 
 function Testimonials() {
   const [currentTestimonial, setCurrentTestimonial] = useState(0);

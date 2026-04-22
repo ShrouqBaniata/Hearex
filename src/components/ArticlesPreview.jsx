@@ -3,8 +3,8 @@ import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { useNavigate } from "react-router-dom";
 import { Calendar, ArrowRight } from 'lucide-react';
-import { getNodes } from '../services/drupalAPI';
-import { normalizeDrupalUrl } from '../services/drupalAPI';
+import { getNodes, normalizeDrupalUrl } from "../services/api/drupalAPI";
+
 
 function ArticlesPreview() {
   const navigate = useNavigate();
@@ -29,14 +29,14 @@ function ArticlesPreview() {
   // - single (object):   field_images_resolved.file.attributes.uri.url
   //const DRUPAL_BASE_URL = 'http://modest-turquoise-bear.168-235-125-96.cpanel.site'; // change to your actual domain
 
-const getImageUrl = (article) => {
-  const resolved = article.field_images_resolved;
-  if (!resolved) return null;
-  const url = Array.isArray(resolved)
-    ? resolved[0]?.file?.attributes?.uri?.url
-    : resolved.file?.attributes?.uri?.url;
-  return normalizeDrupalUrl(url);
-};
+  const getImageUrl = (article) => {
+    const resolved = article.field_images_resolved;
+    if (!resolved) return null;
+    const url = Array.isArray(resolved)
+      ? resolved[0]?.file?.attributes?.uri?.url
+      : resolved.file?.attributes?.uri?.url;
+    return normalizeDrupalUrl(url);
+  };
 
   return (
     <section className="py-16 lg:py-24 bg-white">
@@ -65,12 +65,12 @@ const getImageUrl = (article) => {
                 <div className="relative h-48 overflow-hidden bg-gray-100">
                   {imageUrl ? (
                     <img
-  src={imageUrl}
-  alt={article.attributes.title}
-  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-  crossOrigin="use-credentials"
-  onError={(e) => { e.target.style.display = 'none'; }}
-/>
+                      src={imageUrl}
+                      alt={article.attributes.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      crossOrigin="use-credentials"
+                      onError={(e) => { e.target.style.display = 'none'; }}
+                    />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
                       No image

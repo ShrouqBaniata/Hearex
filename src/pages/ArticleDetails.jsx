@@ -1,7 +1,7 @@
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { getNode, normalizeDrupalUrl } from '../services/drupalAPI';
+import { getNode, normalizeDrupalUrl } from '../services/api/drupalAPI';
 
 export default function ArticleDetails() {
   const { id } = useParams();

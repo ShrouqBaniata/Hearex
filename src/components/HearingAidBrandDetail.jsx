@@ -1,8 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Ear } from "lucide-react";
 import { useEffect,useState } from "react";
-import { normalizeDrupalUrl } from "../services/drupalAPI";
-import { getNodes,getTermByTid } from "../services/drupalAPI";
+import { normalizeDrupalUrl, getNodes, getTermByTid } from "../services/api/drupalAPI";
 import { getIcon } from "../utils/lucideIcon";
 
 function HearingAidBrandDetail() {

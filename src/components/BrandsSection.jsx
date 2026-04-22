@@ -1,8 +1,7 @@
 import { Link } from "react-router-dom";
 import { useEffect , useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { getNodes,getTerms } from "../services/drupalAPI";
-import { normalizeDrupalUrl } from "../services/drupalAPI";
+import { getNodes,getTerms ,normalizeDrupalUrl } from "../services/api/drupalAPI";
 
 function BrandCard({ title, tagline, image, linkTo }) {
   return (

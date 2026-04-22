@@ -3,9 +3,8 @@ import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { useNavigate } from "react-router-dom";   
 import { Calendar, User, ArrowRight, Clock } from 'lucide-react';
-import { getNodes } from '../services/drupalAPI';
 import { useEffect, useState } from 'react';
-import { normalizeDrupalUrl } from '../services/drupalAPI';
+import { getNodes, normalizeDrupalUrl } from '../services/api/drupalAPI';
 
 function Articles() {
 

@@ -1,18 +1,6 @@
-const BASE_URL = '/jsonapi';
+import { drupalApi, DRUPAL_BASE_URL } from './axios.config';
 
-const DEFAULT_HEADERS = {
-  'Accept': 'application/vnd.api+json',
-  'Content-Type': 'application/vnd.api+json',
-  'X-Requested-With': 'XMLHttpRequest',
-};
-
-/**
- * imageFields: array of image field configs
- * [
- *   { fieldName: 'field_image',       mode: 'file' },
- *   { fieldName: 'field_media_image', mode: 'media', mediaSourceField: 'field_media_image' },
- * ]
- */
+// ─── Internal helpers ─────────────────────────────────────────────────────────
 
 const resolveImageFields = (nodes, included = [], imageFields = []) => {
   const mediaById = {};
@@ -23,26 +11,25 @@ const resolveImageFields = (nodes, included = [], imageFields = []) => {
     if (item.type.startsWith('media--')) mediaById[item.id] = item;
   });
 
- const resolveRef = (ref, mode, mediaSourceField) => {
-  if (!ref) return null;
+  const resolveRef = (ref, mode, mediaSourceField) => {
+    if (!ref) return null;
 
-  if (mode === 'file') {
-    // file fields can be typed as 'file--file' directly
-    return filesById[ref.id] ?? null;
-  }
+    if (mode === 'file') {
+      return filesById[ref.id] ?? null;
+    }
 
-  if (mode === 'media') {
-    const media = mediaById[ref.id];
-    if (!media) return null;
-    const fileRef = media.relationships?.[mediaSourceField]?.data;
-    return {
-      ...media,
-      file: fileRef ? filesById[fileRef.id] ?? null : null,
-    };
-  }
+    if (mode === 'media') {
+      const media = mediaById[ref.id];
+      if (!media) return null;
+      const fileRef = media.relationships?.[mediaSourceField]?.data;
+      return {
+        ...media,
+        file: fileRef ? filesById[fileRef.id] ?? null : null,
+      };
+    }
 
-  return null;
-};
+    return null;
+  };
 
   return nodes.map((node) => {
     const resolved = {};
@@ -51,10 +38,8 @@ const resolveImageFields = (nodes, included = [], imageFields = []) => {
       const rel = node.relationships?.[fieldName]?.data;
 
       if (!Array.isArray(rel)) {
-        // Single (limited cardinality)
         resolved[`${fieldName}_resolved`] = resolveRef(rel, mode, mediaSourceField);
       } else {
-        // Multiple (unlimited cardinality)
         resolved[`${fieldName}_resolved`] = rel
           .map((r) => resolveRef(r, mode, mediaSourceField))
           .filter(Boolean);
@@ -70,120 +55,9 @@ const buildInclude = (imageFields = []) =>
     .flatMap(({ fieldName, mode, mediaSourceField = 'field_media_image' }) =>
       mode === 'media'
         ? [`${fieldName}`, `${fieldName}.${mediaSourceField}`]
-        : [`${fieldName}`] // file mode — include the field so file entity is sideloaded
+        : [`${fieldName}`]
     )
     .join(',');
-
-// ─── GET all nodes ────────────────────────────────────────────────────────────
-
-// GET all nodes — with optional image fields and filters
-export const getNodes = async (type, imageFields = [], filters = {}) => {
-  const include = buildInclude(imageFields);
-
-  // Build filter query params: ?filter[field_section]=contact
-  const filterParams = Object.entries(filters)
-    .map(([key, value]) => `filter[${key}]=${encodeURIComponent(value)}`)
-    .join('&');
-
-  const queryParts = [
-    include ? `include=${include}` : '',
-    filterParams,
-  ].filter(Boolean).join('&');
-
-  const url = `${BASE_URL}/node/${type}${queryParts ? `?${queryParts}` : ''}`;
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error('Failed to fetch');
-  const data = await res.json();
-
-  return imageFields.length
-    ? resolveImageFields(data.data, data.included ?? [], imageFields)
-    : data.data;
-};
-
-// ─── GET single node by UUID ──────────────────────────────────────────────────
-
-export const getNode = async (type, uuid, imageFields = []) => {
-  const include = buildInclude(imageFields);
-  const url = `${BASE_URL}/node/${type}/${uuid}${include ? `?include=${include}` : ''}`;
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error('Failed to fetch node');
-  const data = await res.json();
-
-  //console.log('raw getNode response:', data); // check what comes back
-
-  const nodes = resolveImageFields([data.data], data.included ?? [], imageFields);
-  return nodes[0];
-};
-
-// ─── GET taxonomy terms ───────────────────────────────────────────────────────
-// Works the same as getNodes but targets /taxonomy_term/<vocabulary>
-// imageFields config is identical to getNodes
-
-export const getTerms = async (vocabulary, imageFields = [], filters = {}) => {
-  const include = buildInclude(imageFields);
-
-  const filterParams = Object.entries(filters)
-    .map(([key, value]) => `filter[${key}]=${encodeURIComponent(value)}`)
-    .join('&');
-
-  const queryParts = [
-    include ? `include=${include}` : '',
-    filterParams,
-  ].filter(Boolean).join('&');
-
-  const url = `${BASE_URL}/taxonomy_term/${vocabulary}${queryParts ? `?${queryParts}` : ''}`;
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error(`Failed to fetch taxonomy: ${vocabulary}`);
-  const data = await res.json();
-
-  return imageFields.length
-    ? resolveImageFields(data.data, data.included ?? [], imageFields)
-    : data.data;
-};
-
-// ─── GET single taxonomy term by UUID ────────────────────────────────────────
-
-export const getTerm = async (vocabulary, uuid, imageFields = []) => {
-  const include = buildInclude(imageFields);
-  const url = `${BASE_URL}/taxonomy_term/${vocabulary}/${uuid}${include ? `?include=${include}` : ''}`;
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error(`Failed to fetch term: ${uuid}`);
-  const data = await res.json();
-
-  const terms = resolveImageFields([data.data], data.included ?? [], imageFields);
-  return terms[0];
-};
-
-export const getTermByTid = async (vocabulary, tid, imageFields = []) => {
-  const include = buildInclude(imageFields);
-
-  const queryParts = [
-    `filter[drupal_internal__tid]=${tid}`,
-    include ? `include=${include}` : '',
-  ].filter(Boolean).join('&');
-
-  const url = `${BASE_URL}/taxonomy_term/${vocabulary}?${queryParts}`;
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error(`Failed to fetch term by tid: ${tid}`);
-  const data = await res.json();
-
-  if (!data.data?.length) return null;
-
-  const terms = resolveImageFields(data.data, data.included ?? [], imageFields);
-  return terms[0]; // returns single term
-};
-export const normalizeDrupalUrl = (url) => {
-  if (!url) return null;
-  // Strip the Drupal domain so the request goes through Vite proxy
-  return url.replace('http://modest-turquoise-bear.168-235-125-96.cpanel.site', '');
-};
-
-// ─── Helpers (internal) ───────────────────────────────────────────────────────
 
 const buildPool = (included) => {
   const byId  = {};
@@ -233,8 +107,6 @@ const buildFullInclude = ({ imageFields = [], documentFields = [], taxonomyField
   addDocumentPaths('', documentFields);
   addTaxonomyPaths('', taxonomyFields);
 
-  // Always include the paragraphField so paragraph entities are sideloaded,
-  // even when no per-type config (paragraphFields) is provided.
   if (paragraphField) {
     paths.add(paragraphField);
     Object.values(paragraphFields).forEach((cfg) => {
@@ -326,17 +198,92 @@ const resolveParagraphsFromPool = (node, pool, paragraphField, paragraphFields) 
     .filter(Boolean);
 };
 
+// ─── normalizeDrupalUrl ───────────────────────────────────────────────────────
+// Strips the Drupal origin from absolute URLs so they go through the Vite proxy.
+
+export const normalizeDrupalUrl = (url) => {
+  if (!url) return null;
+  if (url.startsWith('http')) return url;
+  return import.meta.env.DEV ? url : `${DRUPAL_BASE_URL}${url}`;
+};
+// ─── GET all nodes ────────────────────────────────────────────────────────────
+
+export const getNodes = async (type, imageFields = [], filters = {}) => {
+  const include = buildInclude(imageFields);
+
+  const params = {};
+  if (include) params.include = include;
+  Object.entries(filters).forEach(([key, value]) => {
+    params[`filter[${key}]`] = value;
+  });
+
+  const { data } = await drupalApi.get(`/jsonapi/node/${type}`, { params });
+
+  return imageFields.length
+    ? resolveImageFields(data.data, data.included ?? [], imageFields)
+    : data.data;
+};
+
+// ─── GET single node by UUID ──────────────────────────────────────────────────
+
+export const getNode = async (type, uuid, imageFields = []) => {
+  const include = buildInclude(imageFields);
+  const params = include ? { include } : {};
+
+  const { data } = await drupalApi.get(`/jsonapi/node/${type}/${uuid}`, { params });
+
+  const nodes = resolveImageFields([data.data], data.included ?? [], imageFields);
+  return nodes[0];
+};
+
+// ─── GET taxonomy terms ───────────────────────────────────────────────────────
+
+export const getTerms = async (vocabulary, imageFields = [], filters = {}) => {
+  const include = buildInclude(imageFields);
+
+  const params = {};
+  if (include) params.include = include;
+  Object.entries(filters).forEach(([key, value]) => {
+    params[`filter[${key}]`] = value;
+  });
+
+  const { data } = await drupalApi.get(`/jsonapi/taxonomy_term/${vocabulary}`, { params });
+
+  return imageFields.length
+    ? resolveImageFields(data.data, data.included ?? [], imageFields)
+    : data.data;
+};
+
+// ─── GET single taxonomy term by UUID ────────────────────────────────────────
+
+export const getTerm = async (vocabulary, uuid, imageFields = []) => {
+  const include = buildInclude(imageFields);
+  const params = include ? { include } : {};
+
+  const { data } = await drupalApi.get(`/jsonapi/taxonomy_term/${vocabulary}/${uuid}`, { params });
+
+  const terms = resolveImageFields([data.data], data.included ?? [], imageFields);
+  return terms[0];
+};
+
+// ─── GET single taxonomy term by Drupal internal TID ─────────────────────────
+
+export const getTermByTid = async (vocabulary, tid, imageFields = []) => {
+  const include = buildInclude(imageFields);
+
+  const params = { 'filter[drupal_internal__tid]': tid };
+  if (include) params.include = include;
+
+  const { data } = await drupalApi.get(`/jsonapi/taxonomy_term/${vocabulary}`, { params });
+
+  if (!data.data?.length) return null;
+
+  const terms = resolveImageFields(data.data, data.included ?? [], imageFields);
+  return terms[0];
+};
+
 // ─── GET single node with paragraphs, media images, media documents, taxonomy ─
 
-/**
- * imageFields:    [{ fieldName, mode: 'file'|'media', mediaSourceField? }]
- * documentFields: [{ fieldName, mediaSourceField? }]
- * taxonomyFields: [{ fieldName, termImageFields?, termDocumentFields? }]
- * paragraphField: 'field_paragraphs'
- * paragraphFields: {
- *   'paragraph--type': { imageFields, documentFields, taxonomyFields }
- * }
- */
 export const getNodeFull = async (
   type,
   uuid,
@@ -349,11 +296,9 @@ export const getNodeFull = async (
   } = {}
 ) => {
   const include = buildFullInclude({ imageFields, documentFields, taxonomyFields, paragraphField, paragraphFields });
-  const url = `${BASE_URL}/node/${type}/${uuid}${include ? `?include=${include}` : ''}`;
+  const params = include ? { include } : {};
 
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error('Failed to fetch node');
-  const data = await res.json();
+  const { data } = await drupalApi.get(`/jsonapi/node/${type}/${uuid}`, { params });
 
   const pool = buildPool(data.included ?? []);
   const node = resolveAllFields(data.data, pool, { imageFields, documentFields, taxonomyFields });
@@ -377,20 +322,13 @@ export const getNodesFull = async (
 ) => {
   const include = buildFullInclude({ imageFields, documentFields, taxonomyFields, paragraphField, paragraphFields });
 
-  const filterParams = Object.entries(filters)
-    .map(([key, value]) => `filter[${key}]=${encodeURIComponent(value)}`)
-    .join('&');
+  const params = {};
+  if (include) params.include = include;
+  Object.entries(filters).forEach(([key, value]) => {
+    params[`filter[${key}]`] = value;
+  });
 
-  const queryParts = [
-    include ? `include=${include}` : '',
-    filterParams,
-  ].filter(Boolean).join('&');
-
-  const url = `${BASE_URL}/node/${type}${queryParts ? `?${queryParts}` : ''}`;
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error('Failed to fetch nodes');
-  const data = await res.json();
+  const { data } = await drupalApi.get(`/jsonapi/node/${type}`, { params });
 
   const pool = buildPool(data.included ?? []);
 
@@ -401,23 +339,15 @@ export const getNodesFull = async (
   });
 };
 
-
 // ─── GET single node by Drupal internal ID (nid) ─────────────────────────────
 
 export const getNodeByNid = async (type, nid, imageFields = []) => {
   const include = buildInclude(imageFields);
 
-  const queryParts = [
-    `filter[drupal_internal__nid]=${nid}`,
-    include ? `include=${include}` : '',
-  ].filter(Boolean).join('&');
+  const params = { 'filter[drupal_internal__nid]': nid };
+  if (include) params.include = include;
 
-  const url = `${BASE_URL}/node/${type}?${queryParts}`;
-  
-
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error(`Failed to fetch node by nid: ${nid}`);
-  const data = await res.json();
+  const { data } = await drupalApi.get(`/jsonapi/node/${type}`, { params });
 
   if (!data.data?.length) return null;
 
@@ -440,16 +370,10 @@ export const getNodeFullByNid = async (
 ) => {
   const include = buildFullInclude({ imageFields, documentFields, taxonomyFields, paragraphField, paragraphFields });
 
-  const queryParts = [
-    `filter[drupal_internal__nid]=${nid}`,
-    include ? `include=${include}` : '',
-  ].filter(Boolean).join('&');
+  const params = { 'filter[drupal_internal__nid]': nid };
+  if (include) params.include = include;
 
-  const url = `${BASE_URL}/node/${type}?${queryParts}`;
-  console.log('Fetching node by nid with URL:', nid); 
-  const res = await fetch(url, { method: 'GET', headers: DEFAULT_HEADERS });
-  if (!res.ok) throw new Error(`Failed to fetch node by nid: ${nid}`);
-  const data = await res.json();
+  const { data } = await drupalApi.get(`/jsonapi/node/${type}`, { params });
 
   if (!data.data?.length) return null;
 
@@ -458,4 +382,28 @@ export const getNodeFullByNid = async (
   const paragraphs = resolveParagraphsFromPool(node, pool, paragraphField, paragraphFields);
 
   return { ...node, [`${paragraphField}_resolved`]: paragraphs };
+};
+
+// ─── Submit webform (text only) ───────────────────────────────────────────────
+
+export const submitWebform = async (webformId, formData) => {
+  const { data } = await drupalApi.post(`/webform_rest/submit`, {
+    webform_id: webformId,
+    ...formData,
+  }, { params: { _format: 'json' } });
+  return data;
+};
+
+// ─── Fetch menu items ─────────────────────────────────────────────────────────
+
+export const fetchMenuItems = async (menuName = 'main') => {
+  const { data } = await drupalApi.get(`/jsonapi/menu_items/${menuName}`);
+  return data.data
+    .map((item) => ({
+      id:     item.id,
+      title:  item.attributes.title,
+      url:    item.attributes.url,
+      weight: item.attributes.weight,
+    }))
+    .sort((a, b) => a.weight - b.weight);
 };

@@ -2,8 +2,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useEffect , useState } from "react";
 import { ArrowLeft, Globe } from "lucide-react";
 
-import { getNode } from "../services/drupalAPI";
-import { normalizeDrupalUrl } from "../services/drupalAPI";
+import { getNode, normalizeDrupalUrl } from "../services/api/drupalAPI";
+
 import ImageSlider from "./ImageSlider";
 
 function DeviceDetail() {

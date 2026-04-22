@@ -1,8 +1,7 @@
 import { useState, useEffect , useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, FileText, ChevronDown } from "lucide-react";
-import { getNodeFullByNid } from "../services/drupalAPI";
-import { normalizeDrupalUrl } from "../services/drupalAPI";
+import { getNodeFullByNid, normalizeDrupalUrl } from "../services/api/drupalAPI";
 import ImageSlider from "./ImageSlider";
 
 function ProductDetail() {
